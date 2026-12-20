@@ -61,3 +61,21 @@ test('failed account insert rolls back invitation claim',async()=>{
  await assert.rejects(()=>activate(slip));
  assert.equal(sql.prepare('SELECT activated_at FROM teacher_invitations WHERE username=?').get(slip.username).activated_at,null);
 });
+
+test('directory lists registered teachers and invitations, filters names and status, never returns secrets',async()=>{
+ const {sql,manage,activate}=setup();
+ const {invitations:[a,b]}=await (await manage('/api/teacher-invitations','POST',{count:2})).json();
+ assert.equal((await activate(a,{full_name:'Ahmed'})).status,201);
+ const dir=async suffix=>(await (await manage('/api/teacher-invitations/directory'+suffix,'GET')).json()).teachers;
+ const list=await dir('');
+ assert.equal(list.length,3);
+ assert.deepEqual(list.map(x=>x.username.toUpperCase()),['TCH009','TCH010','TCH011']);
+ assert.equal(list.find(x=>x.username===a.username).full_name,'Ahmed');
+ assert.equal(list.find(x=>x.username===b.username).status,'PENDING');
+ assert.ok(list.every(x=>!('token_hash' in x)&&!('code' in x)&&!('password_hash' in x)));
+ assert.equal((await dir('?q=ahmed')).length,1);
+ assert.equal((await dir('?status=PENDING')).length,1);
+ sql.prepare("UPDATE users SET is_active=0,full_name='Ahmed Updated' WHERE username=?").run(a.username);
+ const disabled=await dir('?status=DISABLED');assert.equal(disabled[0].full_name,'Ahmed Updated');
+ assert.equal((await manage('/api/teacher-invitations/directory','GET',undefined,{id:'existing',role:'TEACHER'})).status,403);
+});

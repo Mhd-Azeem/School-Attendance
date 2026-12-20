@@ -32,6 +32,26 @@ export async function activateTeacher(req,env,{sha256,hashPassword,id}){
 export async function manageTeacherInvitations(req,env,u,{sha256}){
  if(u.role!=="SECTION_HEAD")return error("forbidden",403);
  const db=env.DB,p=new URL(req.url).pathname.replace(/\/$/,"");
+ if(p==="/api/teacher-invitations/directory"&&req.method==="GET"){
+  const params=new URL(req.url).searchParams,q=String(params.get("q")||"").trim().slice(0,100).toLowerCase(),status=params.get("status")||"ALL",offset=Number(params.get("offset")||0);
+  if(!Number.isSafeInteger(offset)||offset<0||offset>1000000||!["ALL","ACTIVE","DISABLED","PENDING","EXPIRED","REVOKED","DELETED"].includes(status))return error("invalid_directory_filter");
+  // The users table is authoritative for current names, status and assignments.
+  // Keep unclaimed invitations and retired IDs visible without exposing activation codes.
+  const rows=await db.prepare(`WITH directory AS (
+   SELECT u.id record_id,u.username,u.full_name,CASE WHEN u.is_active=1 THEN 'ACTIVE' ELSE 'DISABLED' END status,
+    (SELECT group_concat(c.display_name,', ') FROM teacher_class_assignments a JOIN classes c ON c.id=a.class_id WHERE a.teacher_id=u.id AND a.is_active=1 AND c.is_active=1) classes,
+    (SELECT c.display_name FROM class_teacher_assignments a JOIN classes c ON c.id=a.class_id WHERE a.teacher_id=u.id AND c.is_active=1 LIMIT 1) class_teacher
+   FROM users u WHERE u.role='TEACHER'
+   UNION ALL
+   SELECT i.username,i.username,NULL,CASE WHEN i.activated_at IS NOT NULL THEN 'DELETED' WHEN i.revoked_at IS NOT NULL THEN 'REVOKED' WHEN datetime(i.expires_at)<=datetime('now') THEN 'EXPIRED' ELSE 'PENDING' END,NULL,NULL
+   FROM teacher_invitations i WHERE NOT EXISTS(SELECT 1 FROM users u WHERE u.id=i.activated_user_id AND u.role='TEACHER')
+  ) SELECT * FROM directory
+  WHERE (?='ALL' OR status=?) AND (?='' OR instr(lower(coalesce(username,'')),?)>0 OR instr(lower(coalesce(full_name,'')),?)>0)
+  ORDER BY CASE WHEN upper(substr(username,1,3))='TCH' AND length(username)>3 AND substr(username,4) NOT GLOB '*[^0-9]*' THEN 0 ELSE 1 END,
+   CASE WHEN upper(substr(username,1,3))='TCH' AND substr(username,4) NOT GLOB '*[^0-9]*' THEN CAST(substr(username,4) AS INTEGER) END,
+   username COLLATE NOCASE,record_id LIMIT 101 OFFSET ?`).bind(status,status,q,q,q,offset).all();
+  return respond({teachers:rows.results.slice(0,100),has_more:rows.results.length>100});
+ }
  if(p==="/api/teacher-invitations"&&req.method==="GET"){
   const rows=await db.prepare("SELECT i.username,i.sequence_number,i.created_at,i.expires_at,u.full_name,CASE WHEN i.activated_at IS NOT NULL THEN 'ACTIVATED' WHEN i.revoked_at IS NOT NULL THEN 'REVOKED' WHEN "+expiredSql+" THEN 'EXPIRED' ELSE 'PENDING' END status FROM teacher_invitations i LEFT JOIN users u ON u.id=i.activated_user_id ORDER BY i.sequence_number DESC LIMIT 500").all();
   return respond({invitations:rows.results});
