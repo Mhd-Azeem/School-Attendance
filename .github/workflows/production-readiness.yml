@@ -1,0 +1,16 @@
+name: Verify production database readiness
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/production-readiness.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Read public health endpoint and verify invitation schema
+        run: |
+          curl --fail --silent --show-error --max-time 15 https://school-attendance-api.azeemzahira111.workers.dev/api/health | python3 -c 'import json,sys; d=json.load(sys.stdin); ready=d.get("teacher_invitations_ready") is True; print("API healthy:", d.get("ok") is True); print("Teacher invitation database schema ready:", ready); sys.exit(0 if ready and d.get("ok") is True else 1)'
