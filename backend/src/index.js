@@ -24,7 +24,16 @@ export default {async fetch(req,env){
   if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
   const url=new URL(req.url), p=url.pathname.replace(/\/$/,"")||"/";
   try{
-    if(p==="/api/health") return out({ok:true,service:"school-attendance-api",database:"D1"});
+    if(p==="/api/health"){
+      // Read-only schema readiness check; never disclose account or invitation data.
+      let teacher_invitations_ready=false;
+      try{
+        const seq=await env.DB.prepare("SELECT 1 AS ready FROM teacher_id_sequence WHERE singleton=1").first();
+        await env.DB.prepare("SELECT username,token_hash,expires_at,activated_user_id,revoked_at FROM teacher_invitations LIMIT 0").all();
+        teacher_invitations_ready=!!seq;
+      }catch{}
+      return new Response(JSON.stringify({ok:true,service:"school-attendance-api",database:"D1",teacher_invitations_ready}),{headers:{...JSON_HEADERS,...cors,"cache-control":"no-store"}});
+    }
     if(p==="/api/setup/status"&&req.method==="GET"){
       const row=await env.DB.prepare("SELECT COUNT(*) count FROM users WHERE role='SECTION_HEAD'").first();
       return out({needs_section_head:Number(row?.count||0)===0});
