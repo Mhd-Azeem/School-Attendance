@@ -30,6 +30,7 @@ export default {async fetch(req,env){
       try{
         const seq=await env.DB.prepare("SELECT 1 AS ready FROM teacher_id_sequence WHERE singleton=1").first();
         await env.DB.prepare("SELECT username,token_hash,expires_at,activated_user_id,revoked_at FROM teacher_invitations LIMIT 0").all();
+        await env.DB.prepare("SELECT teacher_id,class_id FROM class_teacher_assignments LIMIT 0").all();
         teacher_invitations_ready=!!seq;
       }catch{}
       return new Response(JSON.stringify({ok:true,service:"school-attendance-api",database:"D1",teacher_invitations_ready}),{headers:{...JSON_HEADERS,...cors,"cache-control":"no-store"}});
