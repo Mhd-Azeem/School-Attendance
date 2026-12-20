@@ -8,7 +8,7 @@ const sha256=async s=>createHash('sha256').update(s).digest('hex');
 const deps={sha256,hashPassword:async p=>'test-hash-'+p,id:randomUUID};
 function setup(){
  const sql=new DatabaseSync(':memory:');sql.exec('PRAGMA foreign_keys=ON');
- for(const file of ['0001_initial.sql','0002_username_login.sql'])sql.exec(readFileSync(new URL('../migrations/'+file,import.meta.url),'utf8'));
+ for(const file of ['0001_initial.sql','0002_username_login.sql','0004_period_teacher_attendance.sql'])sql.exec(readFileSync(new URL('../migrations/'+file,import.meta.url),'utf8'));
  sql.prepare("INSERT INTO users(id,full_name,email,username,password_hash,role) VALUES('head','Head','head@local.invalid','head','x','SECTION_HEAD'),('existing','Existing','existing@local.invalid','tch009','x','TEACHER')").run();
  sql.exec(readFileSync(new URL('../migrations/0009_teacher_invitations.sql',import.meta.url),'utf8'));
  const db={prepare(query){return {bind(...args){return make(query,args)},...make(query,[])}},async batch(stmts){sql.exec('BEGIN');try{const out=[];for(const s of stmts)out.push(await s.run());sql.exec('COMMIT');return out}catch(e){sql.exec('ROLLBACK');throw e}}};
