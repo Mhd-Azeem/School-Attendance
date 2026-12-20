@@ -1,6 +1,7 @@
 name: Original Android APK
 on:
   push:
+    branches: [main]
     paths: ['android/**', 'web/**', 'branding/**', '.github/workflows/android.yml']
   workflow_dispatch:
 
@@ -9,6 +10,7 @@ permissions:
 
 jobs:
   build-original:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     steps:

@@ -4,6 +4,7 @@ import {api} from '../lib/api'
 import {getProfilePhoto} from '../lib/profilePhoto'
 import type {SchoolClass,Student} from '../types'
 import {StudentNotesButton} from '../components/StudentNotes'
+import {TeacherInvitations} from '../components/TeacherInvitations'
 type S=Student&{display_name:string}
 type T={id:string;full_name:string;username:string;is_active:number;profile_photo?:string|null;classes:SchoolClass[];class_teacher_of?:SchoolClass|null}
 
@@ -106,7 +107,7 @@ export function Teachers(){
    await api('/api/teachers',{method:'POST',body:JSON.stringify(payload)})
    setForm({full_name:'',username:'',password:'',class_ids:[],class_teacher_id:''})
    setMsg('Teacher created ✓');await load()
-  }catch(e){setError(e instanceof Error&&e.message==='username_exists'?'Username already exists.':'Could not create teacher. Password must be at least 10 characters.')}
+  }catch(e){setError(e instanceof Error&&e.message==='teacher_id_reserved'?'TCH-number usernames are reserved for bulk invitations.':e instanceof Error&&e.message==='username_exists'?'Username already exists.':'Could not create teacher. Password must be at least 10 characters.')}
  }
 
  function beginEdit(t:T){
@@ -145,6 +146,7 @@ export function Teachers(){
  return <>
   <div className="screen-title-row"><div><h1>Teachers Management</h1><p>Edit teacher details, class access and class-teacher assignments.</p></div></div>
 
+  <TeacherInvitations onRefresh={()=>void load()}/>
   <form className="teacher-form" onSubmit={add}>
    <h3>Add Teacher</h3>
    <input required placeholder="Full name" value={form.full_name} onChange={e=>setForm({...form,full_name:e.target.value})}/>

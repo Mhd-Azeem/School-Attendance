@@ -1,5 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {api} from '../lib/api'
+import {TeacherDirectory} from '../components/TeacherDirectory'
 import type {SchoolClass} from '../types'
 import {useAuth} from '../AuthContext'
 import {Link,useSearchParams} from 'react-router-dom'
@@ -322,6 +323,8 @@ export function Settings(){
   <span><strong>Academic Year & Promotion</strong><small>Promote students, handle repeaters/leavers and reassign class teachers</small></span>
   <ChevronDown className="settings-feature-chevron"/>
  </Link>}
+
+ {admin&&<TeacherDirectory/>}
 
  {admin&&<details className="settings-form settings-accordion">
   <summary className="settings-summary"><strong>Attendance Settings</strong><span>Threshold, timezone and correction permissions</span></summary>
