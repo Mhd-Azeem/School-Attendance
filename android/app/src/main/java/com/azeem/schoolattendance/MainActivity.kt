@@ -72,11 +72,13 @@ class MainActivity : ComponentActivity() {
             settings.domStorageEnabled = true
             settings.databaseEnabled = true
             settings.allowFileAccess = false
-            settings.allowContentAccess = true
+            settings.allowContentAccess = false
+            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
             addJavascriptInterface(object {
                 @JavascriptInterface fun saveFile(fileName: String, base64: String) {
                     try {
                         val safe=fileName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                        require(base64.length <= 16_000_000 && safe.isNotBlank() && safe != "." && safe != "..")
                         val bytes=Base64.decode(base64,Base64.DEFAULT)
                         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
                             val values=ContentValues().apply {
@@ -142,6 +144,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
             webViewClient = object : WebViewClientCompat() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    val uri = request.url
+                    if (uri.scheme == "https" && uri.host == "appassets.androidplatform.net" && (uri.port == -1 || uri.port == 443)) return false
+                    if (request.isForMainFrame && (uri.scheme == "https" || uri.scheme == "http")) {
+                        try { startActivity(Intent(Intent.ACTION_VIEW, uri)) } catch (_: Exception) { }
+                    }
+                    return true
+                }
                 override fun shouldInterceptRequest(
                     view: WebView,
                     request: WebResourceRequest
