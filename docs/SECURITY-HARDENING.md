@@ -1,0 +1,3 @@
+# Security hardening
+
+Existing installations do not need a bootstrap secret. Fresh installations must configure BOOTSTRAP_SECRET as a Worker secret and submit it in x-bootstrap-secret during controlled initialization; remove the secret afterwards. Existing sessions retain their expiry; new sessions last seven days. Teacher and student DELETE endpoints now archive records; only the primary section head can archive. Historical attendance and audit rows remain intact. Existing weak passwords are not automatically changed. External rate limiting, MFA, encrypted token storage and production backup/restore validation remain separate tasks. Verify on a staging database before production rollout.

@@ -270,7 +270,7 @@ export function Settings(){
  function changeFontSize(value:'small'|'default'|'large'|'extra-large'){setFontSize(value);localStorage.setItem('school-attendance-font-size',value);document.documentElement.dataset.fontSize=value}
  useEffect(()=>{if(admin){api<{settings:any}>('/api/settings').then(x=>setS(x.settings)).catch(()=>setError('Could not load system settings.'));api<{teachers:any[]}>('/api/teachers').then(x=>setTeachers(x.teachers)).catch(()=>setError('Could not load teachers.'));api<{grades:any[]}>('/api/grades').then(x=>setGrades(x.grades)).catch(()=>setError('Could not load grades and classes.'));api<{accounts:any[]}>('/api/temporary-section-heads').then(x=>{setTempHeads(x.accounts);setTempAllowed(true);setTempBackendReady(true)}).catch((e:any)=>{if(e?.message==='primary_section_head_only'||e?.message==='forbidden')setTempAllowed(false);else{setTempAllowed(false);setTempBackendReady(false)}})}},[admin])
  const filteredTeachers=useMemo(()=>teachers.filter(t=>`${t.full_name} ${t.username}`.toLowerCase().includes(teacherSearch.toLowerCase())),[teachers,teacherSearch])
- async function deleteTeacher(t:any){const typed=prompt(`Permanently delete teacher ${t.full_name}?\n\nType the username "${t.username}" to confirm.`);if(typed===null)return;if(typed.trim().toLowerCase()!==String(t.username).toLowerCase()){setError('Username did not match.');return}setDeletingTeacher(t.id);try{await api(`/api/teachers/${encodeURIComponent(t.id)}`,{method:'DELETE'});setTeachers(xs=>xs.filter(x=>x.id!==t.id));setMsg(`${t.full_name} was permanently deleted ✓`)}catch{setError('Could not permanently delete this teacher.')}finally{setDeletingTeacher(null)}}
+ async function deleteTeacher(t:any){const typed=prompt(`Archive teacher ${t.full_name}?\n\nType the username "${t.username}" to confirm.`);if(typed===null)return;if(typed.trim().toLowerCase()!==String(t.username).toLowerCase()){setError('Username did not match.');return}setDeletingTeacher(t.id);try{await api(`/api/teachers/${encodeURIComponent(t.id)}`,{method:'DELETE'});setTeachers(xs=>xs.filter(x=>x.id!==t.id));setMsg(`${t.full_name} was archived ✓`)}catch{setError('Could not archive this teacher.')}finally{setDeletingTeacher(null)}}
  async function addGradeAndClass(){
   const grade=newGrade.trim(),className=newClass.trim()
   if(!grade){setError('Enter a grade name or number.');return}
@@ -295,7 +295,7 @@ export function Settings(){
    await api(`/api/classes/${encodeURIComponent(cls.id)}`,{method:'DELETE'})
    const refreshed=await api<{grades:any[]}>('/api/grades')
    setGrades(refreshed.grades)
-   setMsg(`Class ${cls.display_name} was permanently deleted ✓`)
+   setMsg(`Class ${cls.display_name} was archived ✓`)
   }catch(e:any){
    if(e?.message==='class_has_records')setError('This class cannot be deleted because students, attendance, teacher assignments, timetable or history still depend on it.')
    else setError('Could not permanently delete this class.')
@@ -309,7 +309,7 @@ export function Settings(){
   try{
    await api(`/api/grades/${encodeURIComponent(g.id)}`,{method:'DELETE'})
    setGrades(xs=>xs.filter(x=>x.id!==g.id))
-   setMsg(`Grade ${g.name} was permanently deleted ✓`)
+   setMsg(`Grade ${g.name} was archived ✓`)
   }catch(e:any){
    if(e?.message==='grade_has_classes')setError('Delete all classes inside this grade first.')
    else setError('Could not permanently delete this grade.')
@@ -383,9 +383,9 @@ export function Settings(){
   </div>
  </details>}
 
- {(!admin||tempAllowed)&&<details className="settings-form settings-accordion"><summary className="settings-summary"><strong>Student Deletion</strong><span>Individual or bulk permanent student removal</span></summary><div className="settings-accordion-content"><p>Search students, delete one record at a time, or select multiple students and use swipe-to-confirm bulk deletion.</p><Link className="primary" to="/student-deletion">Open Student Deletion</Link></div></details>}
+ {(admin&&tempAllowed)&&<details className="settings-form settings-accordion"><summary className="settings-summary"><strong>Student Deletion</strong><span>Individual or bulk student archiving</span></summary><div className="settings-accordion-content"><p>Search students, delete one record at a time, or select multiple students and use swipe-to-confirm bulk deletion.</p><Link className="primary" to="/student-deletion">Open Student Deletion</Link></div></details>}
 
- {admin&&tempAllowed&&<details className="student-delete-settings settings-accordion"><summary className="settings-summary danger-settings-summary"><strong>Permanent Teacher Deletion</strong><span>Section Head only · destructive action</span></summary><div className="settings-accordion-content"><div className="danger-heading"><AlertTriangle/><div><p>Permanently removes the teacher account, class assignments, sessions and teacher attendance records.</p></div></div><label className="search modern-search"><Search/><input placeholder="Search teacher name or username…" value={teacherSearch} onChange={e=>setTeacherSearch(e.target.value)}/></label><div className="danger-note"><strong>Permanent action</strong><span>You must type the teacher's username to confirm deletion.</span></div><div className="student-delete-list">{filteredTeachers.map(t=><article key={t.id}><div><strong>{t.full_name}</strong><small>@{t.username}{t.class_teacher_of?.display_name?` · Class Teacher ${t.class_teacher_of.display_name}`:''}</small></div><button className="permanent-delete" disabled={deletingTeacher===t.id} onClick={()=>deleteTeacher(t)}><Trash2/>{deletingTeacher===t.id?'Deleting…':'Delete Permanently'}</button></article>)}{!filteredTeachers.length&&<div className="empty-mini">No matching teachers.</div>}</div></div></details>}
+ {admin&&tempAllowed&&<details className="student-delete-settings settings-accordion"><summary className="settings-summary danger-settings-summary"><strong>Teacher Archiving</strong><span>Section Head only · destructive action</span></summary><div className="settings-accordion-content"><div className="danger-heading"><AlertTriangle/><div><p>Disables the teacher account and removes active assignments and sessions. Historical attendance is preserved.</p></div></div><label className="search modern-search"><Search/><input placeholder="Search teacher name or username…" value={teacherSearch} onChange={e=>setTeacherSearch(e.target.value)}/></label><div className="danger-note"><strong>Permanent action</strong><span>You must type the teacher's username to confirm deletion.</span></div><div className="student-delete-list">{filteredTeachers.map(t=><article key={t.id}><div><strong>{t.full_name}</strong><small>@{t.username}{t.class_teacher_of?.display_name?` · Class Teacher ${t.class_teacher_of.display_name}`:''}</small></div><button className="permanent-delete" disabled={deletingTeacher===t.id} onClick={()=>deleteTeacher(t)}><Trash2/>{deletingTeacher===t.id?'Deleting…':'Archive'}</button></article>)}{!filteredTeachers.length&&<div className="empty-mini">No matching teachers.</div>}</div></div></details>}
  {error&&<div className="error">{error}</div>}{msg&&<div className="notice">{msg}</div>}
 
  <details className="settings-form about-section settings-accordion">
@@ -467,12 +467,12 @@ export function StudentDeletion(){
  function toggleClass(className:string){setExpandedClasses(prev=>{const next=new Set(prev);next.has(className)?next.delete(className):next.add(className);return next})}
  function selectClass(list:any[]){const ids=list.map(st=>String(st.id)),all=ids.every(id=>selected.has(id));setSelected(prev=>{const next=new Set(prev);ids.forEach(id=>all?next.delete(id):next.add(id));return next})}
  async function remove(st:any){
-  const typed=prompt(`Permanently delete ${st.full_name}?\n\nType the admission number "${st.admission_number}" to confirm.`)
+  const typed=prompt(`Archive ${st.full_name}?\n\nType the admission number "${st.admission_number}" to confirm.`)
   if(typed===null)return
   if(typed.trim()!==String(st.admission_number)){setError('Admission number did not match.');return}
   setDeleting(st.id);setError('');setMsg('')
-  try{await api(`/api/students/${encodeURIComponent(st.id)}`,{method:'DELETE'});setStudents(xs=>xs.filter(x=>x.id!==st.id));setSelected(prev=>{const next=new Set(prev);next.delete(String(st.id));return next});setMsg(`${st.full_name} was permanently deleted ✓`)}
-  catch{setError('Could not permanently delete this student.')}
+  try{await api(`/api/students/${encodeURIComponent(st.id)}`,{method:'DELETE'});setStudents(xs=>xs.filter(x=>x.id!==st.id));setSelected(prev=>{const next=new Set(prev);next.delete(String(st.id));return next});setMsg(`${st.full_name} was archived ✓`)}
+  catch{setError('Could not archive this student.')}
   finally{setDeleting(null)}
  }
  async function bulkDelete(){
@@ -481,7 +481,7 @@ export function StudentDeletion(){
   setBulkDeleting(true);setError('');setMsg('')
   let deleted=0,failed=0
   for(const st of targets){try{await api(`/api/students/${encodeURIComponent(st.id)}`,{method:'DELETE',silentSuccess:true});deleted++}catch{failed++}}
-  if(failed===0){setStudents(xs=>xs.filter(st=>!selected.has(String(st.id))));setSelected(new Set());setMsg(`${deleted} student${deleted===1?'':'s'} permanently deleted ✓`)}
+  if(failed===0){setStudents(xs=>xs.filter(st=>!selected.has(String(st.id))));setSelected(new Set());setMsg(`${deleted} student${deleted===1?'':'s'} archived ✓`)}
   else{try{const fresh=await api<{students:any[]}>('/api/student-records');setStudents(fresh.students);const existing=new Set(fresh.students.map(st=>String(st.id)));setSelected(prev=>new Set([...prev].filter(id=>existing.has(id))))}catch{}setError(`${deleted} deleted, ${failed} could not be deleted.`)}
   setBulkDeleting(false);setSwipe(0)
  }
@@ -493,7 +493,7 @@ export function StudentDeletion(){
  return <>
   <div className="screen-title-row"><div><h1>Student Deletion</h1><p>Students are separated by expandable grade and grade class.</p></div></div>
   <section className="student-delete-settings">
-   <div className="danger-heading"><AlertTriangle/><div><h3>Permanent Student Deletion</h3><p>Deleting students removes their records, class history and attendance records.</p></div></div>
+   <div className="danger-heading"><AlertTriangle/><div><h3>Student Archiving</h3><p>Archiving students removes them from active registers while preserving historical records.</p></div></div>
    <label className="search modern-search"><Search/><input placeholder="Search name, admission number or class…" value={search} onChange={e=>setSearch(e.target.value)}/></label>
    <div className="bulk-delete-toolbar">
     <label className="bulk-select-all"><input type="checkbox" checked={allVisibleSelected} onChange={toggleVisible}/><span>{allVisibleSelected?'Deselect visible':'Select all visible'}</span></label>
@@ -535,7 +535,7 @@ export function StudentDeletion(){
   </section>
   {selected.size>0&&<div className="bulk-swipe-floating-shell">
    <div className="bulk-swipe-floating">
-    <div className="bulk-swipe-label"><strong>{bulkDeleting?'Deleting selected students…':`${selected.size} student${selected.size===1?'':'s'} selected`}</strong><small>{bulkDeleting?'Please wait…':'Swipe to permanently delete · This cannot be undone'}</small></div>
+    <div className="bulk-swipe-label"><strong>{bulkDeleting?'Deleting selected students…':`${selected.size} student${selected.size===1?'':'s'} selected`}</strong><small>{bulkDeleting?'Please wait…':'Swipe to archive · Historical records are retained'}</small></div>
     <div className="bulk-swipe-track" onPointerDown={swipeStart} onPointerMove={swipeMove} onPointerUp={swipeEnd} onPointerCancel={()=>{swipeRef.current.active=false;setSwipe(0)}} style={{'--swipe-progress':swipe} as any}>
      <div className="bulk-swipe-fill"/>
      <div className="bulk-swipe-thumb"><Trash2 size={18}/></div>
